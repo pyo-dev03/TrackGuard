@@ -1,0 +1,35 @@
+# OS / IDE
+.DS_Store
+*.iml
+.idea/
+.vscode/settings.json
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+
+# 비밀 정보 : 절대 커밋하지 않음 (환경변수 사용)
+.env
+*.env
+secrets/
+*service-account*.json
+google-services.json
+local.properties
+
+# Edge 실행 산출물
+Edge_System/yolov5/runs/
+Edge_System/yolov5/*.pt
+Edge_System/yolov5/outbox/
+Edge_System/yolov5/eval/out/
+
+# Service 실행 산출물
+Service_System/db.sqlite3
+Service_System/media/
+Service_System/staticfiles/
+
+# Android
+Client_System/.gradle/
+Client_System/build/
+Client_System/app/build/
+Client_System/captures/
