@@ -18,7 +18,6 @@ Outbox
 """
 
 import json
-import os
 import pathlib
 import threading
 import time
@@ -216,6 +215,3 @@ class Outbox:
         self.log(f"outbox 종료: sent={self.stats['sent']} retried={self.stats['retried']} "
                  f"dropped={self.stats['dropped']} 남은 요청={left}" + (" (다음 실행 때 재전송)" if left else ""))
 
-
-def env(name, default=""):
-    return os.environ.get(name, default)

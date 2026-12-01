@@ -1,9 +1,25 @@
-# PhotoBlogServer (Django)
+# TrackGuard Service System (Django)
+
+FinalTerm 에서 `monitor` 앱(이벤트 · 장치 보안키 · 원격 설정 · FCM 푸시 · 관제 웹)을 추가했다.
+API 와 실행 방법 전체는 저장소 최상위 README.md 참고. 아래는 공통평가 01·02 의 기존 Image Blog 설명이다.
+
+## PythonAnywhere 배포 (FinalTerm)
+
+```bash
+git clone https://github.com/pyo-dev03/TrackGuard.git && cd TrackGuard/Service_System
+mkvirtualenv tg --python=python3.13 && pip install -r requirements.txt
+python manage.py migrate && python manage.py collectstatic --noinput
+python manage.py createsuperuser && python manage.py create_device <username> front-cam
+```
+Web 탭 : Source code `~/TrackGuard/Service_System`, WSGI 에서 `mysite.settings`, Static `/static/` → `staticfiles`, `/media/` → `media`,
+환경변수(DJANGO_SECRET_KEY, DJANGO_DEBUG=0, FCM_SERVICE_ACCOUNT_FILE)는 WSGI 파일 상단에서 `os.environ[...]` 로 지정 (저장소에 넣지 않음).
+
+# (기존) PhotoBlogServer
 
 ## 실행
 
 ```bash
-cd PhotoBlogServer
+cd Service_System
 python3.13 -m venv venv && source venv/bin/activate     # Django 6.1 → Python 3.12 이상
 pip install -r requirements.txt
 python manage.py migrate

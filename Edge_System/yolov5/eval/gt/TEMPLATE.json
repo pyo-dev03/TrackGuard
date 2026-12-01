@@ -1,0 +1,8 @@
+{
+  "video": "data/videos/S2_second_person.mp4",
+  "note": "영상을 보며 사람이 감시 구역(ROI)에 들어온 시각과 나간 시각을 초 단위로 적는다. ROI 없이 비교하면 화면에 들어오고 나간 시각.",
+  "visits": [
+    {"gid": "A", "start": 2.0, "end": 40.0, "note": "현관 앞에 머묾"},
+    {"gid": "B", "start": 6.5, "end": 28.0, "note": "A 가 있는 동안 입장"}
+  ]
+}
