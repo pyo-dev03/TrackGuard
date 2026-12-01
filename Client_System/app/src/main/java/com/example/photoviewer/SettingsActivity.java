@@ -74,10 +74,10 @@ public class SettingsActivity extends AppCompatActivity {
             render();
         });
         btnLogin.setOnClickListener(v -> login());
-        findViewById(R.id.btnLogout).setOnClickListener(v -> {
+        findViewById(R.id.btnLogout).setOnClickListener(v -> Push.unregister(this, () -> { // FinalTerm : 푸시 토큰 해제
             settings.logout();
             render();
-        });
+        }));
 
         MaterialSwitch simulate = findViewById(R.id.switchSimulate);
         simulate.setChecked(settings.isSimulateFailure());
@@ -140,6 +140,9 @@ public class SettingsActivity extends AppCompatActivity {
                 btnLogin.setEnabled(true);
                 editPassword.setText("");
                 render();
+                if (success) {
+                    Push.register(this); // FinalTerm : 로그인하면 이 폰을 푸시 대상으로 등록
+                }
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
                 if (!success) {
                     textLoginState.setText(msg);

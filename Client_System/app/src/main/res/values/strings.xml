@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PhotoViewer</string>
+    <string name="app_name">TrackGuard</string>
     <string name="btn_sync">동기화</string>
     <string name="btn_upload">새로운 이미지 게시</string>
     <string name="menu_search">검색</string>

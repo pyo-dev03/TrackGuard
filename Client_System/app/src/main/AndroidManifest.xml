@@ -4,6 +4,8 @@
     <!-- 인터넷 접근 권한 (강의자료 p.12 ➀) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- FinalTerm : 침입 푸시 알림 (Android 13+ 런타임 권한) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
         저장공간 권한(READ/WRITE/MANAGE_EXTERNAL_STORAGE)은 사용하지 않음.
         이미지 선택에 Android Photo Picker 를 사용하므로 권한 없이 사용자가 고른 사진만 접근한다. (최소 권한 원칙)
@@ -18,15 +20,43 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.PhotoViewer">
 
+        <!-- FinalTerm : TrackGuard 홈(장치 · 요약)이 시작 화면 -->
         <activity
-            android:name=".MainActivity"
+            android:name=".HomeActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".EventsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".EventDetailActivity"
+            android:exported="false" />
+        <activity
+            android:name=".RoiEditorActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
+        <activity
+            android:name=".DeviceSettingsActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".TgMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- 공통평가 01·02 Image Blog 화면 (홈 메뉴에서 이동) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".SettingsActivity"
