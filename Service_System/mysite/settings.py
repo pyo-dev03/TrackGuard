@@ -52,7 +52,7 @@ ROOT_URLCONF = 'mysite.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],   # FinalTerm : 로그인 화면 안내 (templates/admin/login.html)
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [

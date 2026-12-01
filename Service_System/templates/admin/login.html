@@ -1,0 +1,12 @@
+{% extends "admin/login.html" %}
+{% comment %}
+FinalTerm : 침입 사진은 로그인해야 보이므로, 평가용 조회 계정 위치를 로그인 화면에 안내한다
+(관리자 로그인 화면을 웹 · 블로그 공용 로그인으로 사용 : settings.LOGIN_URL)
+{% endcomment %}
+{% block content %}
+<p style="background:#eef4ff;border:1px solid #c7d7f5;border-radius:6px;padding:10px 12px;margin:0 0 16px;line-height:1.5">
+  TrackGuard 는 침입 사진(개인정보) 보호를 위해 로그인한 사용자에게만 보입니다.<br>
+  <b>평가용 조회 계정은 제출 폴더의 <code>url.txt</code></b>에 있습니다. 로그인 후 <code>/events/</code> 에서 이벤트를 확인하세요.
+</p>
+{{ block.super }}
+{% endblock %}

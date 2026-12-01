@@ -105,3 +105,10 @@ class WebViewTest(TempMediaMixin, TestCase):
         User.objects.create_superuser('admin', password='pw-12345!')
         self.client.login(username='admin', password='pw-12345!')
         self.assertContains(self.client.get('/admin/blog/post/'), '서진이')
+
+
+class LoginNoticeTest(TestCase):
+    def test_login_page_points_graders_to_url_txt(self):
+        res = self.client.get('/admin/login/')
+        self.assertContains(res, 'url.txt')
+        self.assertContains(res, 'name="username"')   # 원래 로그인 폼도 그대로

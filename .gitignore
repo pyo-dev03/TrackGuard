@@ -17,6 +17,9 @@ secrets/
 google-services.json
 local.properties
 
+# 보고서 : 조회용 계정 비밀번호 · 개인정보가 들어가므로 공개 저장소에 올리지 않음 (제출 폴더에만)
+*.pptx
+
 # Edge 실행 산출물
 Edge_System/yolov5/runs/
 Edge_System/yolov5/*.pt
