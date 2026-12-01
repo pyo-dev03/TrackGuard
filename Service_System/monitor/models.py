@@ -116,7 +116,7 @@ class Event(models.Model):
         ordering = ['-id']
 
     def __str__(self):
-        return f'#{self.track_id} {self.label} @{self.zone or "-"} ({self.started_at:%m-%d %H:%M:%S})'
+        return f'#{self.track_id} {self.label} @{self.zone or "-"} ({timezone.localtime(self.started_at):%m-%d %H:%M:%S})'
 
     @property
     def cover(self):

@@ -250,3 +250,7 @@ com_crashlytics_export_strings.xml
 crashlytics.properties
 crashlytics-build.properties
 fabric.properties
+
+# TrackGuard (FinalTerm) : 비교 실험 정답 · ROI 예시는 커밋
+!eval/gt/*.json
+!eval/*.json
