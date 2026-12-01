@@ -1,0 +1,75 @@
+{% extends 'blog/base.html' %}{% load static %}
+{% block title %}{{ device.name }}{% endblock %}
+{% block colclass %}col-md-10{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'monitor/monitor.css' %}">
+<p><a href="{% url 'device_list' %}">← 장치 목록</a></p>
+<h2>{{ device.name }}
+  {% if device.is_online %}<span class="tg-badge online">● 온라인</span>{% else %}<span class="tg-badge offline">오프라인</span>{% endif %}</h2>
+<p class="text-muted">마지막 접속 {{ device.last_seen|date:"Y-m-d H:i:s"|default:"-" }} · 키 <code>{{ device.masked_key }}</code> · 설정 변경 {{ device.config_updated_at|date:"m-d H:i:s" }}</p>
+{% if new_key %}<div class="alert alert-warning">새 키 (이전 키는 즉시 무효) <div class="tg-key">export TRACKGUARD_DEVICE_KEY={{ new_key }}</div></div>{% endif %}
+{% if errors %}<div class="alert alert-danger">{% for k, v in errors.items %}{{ k }}: {{ v }}<br>{% endfor %}</div>{% endif %}
+
+<form method="post" id="cfgForm">{% csrf_token %}
+  <h4>경비 설정</h4>
+  <label><input type="checkbox" name="armed" {% if cfg.armed %}checked{% endif %}> 경비 모드 ON</label><br>
+  <label>감시 대상 클래스 (쉼표 구분, 비우면 80개 전체)
+    <input name="classes" class="form-control" value="{{ classes_text }}" list="coco"></label>
+  <datalist id="coco">{% for c in coco %}<option value="{{ c }}">{% endfor %}</datalist>
+  <label>최소 신뢰도 <input name="min_conf" type="number" step="0.05" min="0" max="1" class="form-control" value="{{ cfg.min_conf }}"></label>
+  <h4>스케줄</h4>
+  <label><input type="checkbox" name="schedule_enabled" {% if cfg.schedule.enabled %}checked{% endif %}> 스케줄 사용 (시간대 밖에서는 경비 해제)</label><br>
+  {% for i, d, on in days %}<label style="margin-right:8px"><input type="checkbox" name="days" value="{{ i }}" {% if on %}checked{% endif %}> {{ d }}</label>{% endfor %}<br>
+  <input name="start" value="{{ cfg.schedule.start }}" size="5"> ~ <input name="end" value="{{ cfg.schedule.end }}" size="5"> (끝이 시작보다 이르면 자정을 넘는 구간)
+  <h4>감시 구역 (ROI)</h4>
+  <p class="text-muted">스냅샷 위를 클릭해 꼭짓점을 추가하세요. 사람의 발 위치(박스 하단 중심)가 구역 안에 있을 때만 침입으로 판정합니다.</p>
+  <div class="tg-roi" id="roi">
+    {% if device.snapshot %}<img src="{{ device.snapshot.url }}?t={{ device.snapshot_at|date:'U' }}" alt="">{% else %}<div style="width:640px;height:360px"></div>{% endif %}
+    <svg id="roiSvg" viewBox="0 0 1 1" preserveAspectRatio="none"></svg>
+  </div>
+  <p>스냅샷 {{ device.snapshot_at|date:"m-d H:i:s"|default:"없음" }}
+    <button type="button" class="btn btn-default btn-xs" id="newZone">새 구역</button>
+    <button type="button" class="btn btn-default btn-xs" id="undo">마지막 점 지우기</button>
+    <button type="button" class="btn btn-default btn-xs" id="clearZones">전체 지우기</button></p>
+  <textarea name="zones" id="zones" class="form-control" rows="3">{{ zones_json }}</textarea>
+  <br><button class="btn btn-primary" name="action" value="save">저장 (Edge 에 5초 안에 반영)</button>
+</form>
+<form method="post" style="margin-top:10px">{% csrf_token %}
+  <button class="btn btn-default" name="action" value="snapshot">스냅샷 새로 고침 요청</button>
+  <button class="btn btn-warning" name="action" value="rotate" onclick="return confirm('키를 재발급하면 이전 키는 즉시 쓸 수 없습니다.')">보안키 재발급</button>
+</form>
+<h4>최근 이벤트</h4>
+<ul>{% for e in recent %}<li><a href="{% url 'event_detail' e.id %}">{{ e }}</a> · {{ e.dwell_display }}</li>{% empty %}<li>없음</li>{% endfor %}</ul>
+{% endblock %}
+{% block scripts %}
+<script>
+var ta = document.getElementById('zones'), svg = document.getElementById('roiSvg');
+var zones = []; try { zones = JSON.parse(ta.value || '[]'); } catch (e) {}
+function save() { ta.value = JSON.stringify(zones); draw(); }
+function draw() {
+  svg.innerHTML = '';
+  zones.forEach(function (z, k) {
+    var pts = z.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ');
+    var poly = document.createElementNS('http://www.w3.org/2000/svg', z.points.length > 2 ? 'polygon' : 'polyline');
+    poly.setAttribute('points', pts); poly.setAttribute('fill', 'rgba(255,193,7,0.25)');
+    poly.setAttribute('stroke', '#ffc107'); poly.setAttribute('stroke-width', '0.004'); svg.appendChild(poly);
+    z.points.forEach(function (p) {
+      var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', '0.008'); c.setAttribute('fill', '#ffc107'); svg.appendChild(c);
+    });
+  });
+}
+svg.addEventListener('click', function (ev) {
+  var r = svg.getBoundingClientRect();
+  if (!zones.length) zones.push({ name: '구역1', points: [] });
+  var x = Math.round((ev.clientX - r.left) / r.width * 1e4) / 1e4, y = Math.round((ev.clientY - r.top) / r.height * 1e4) / 1e4;
+  zones[zones.length - 1].points.push([x, y]); save();
+});
+document.getElementById('newZone').onclick = function () { var n = prompt('구역 이름', '구역' + (zones.length + 1)); if (n) { zones.push({ name: n, points: [] }); save(); } };
+document.getElementById('undo').onclick = function () { if (zones.length) { zones[zones.length - 1].points.pop(); if (!zones[zones.length - 1].points.length) zones.pop(); save(); } };
+document.getElementById('clearZones').onclick = function () { zones = []; save(); };
+ta.addEventListener('change', function () { try { zones = JSON.parse(ta.value || '[]'); draw(); } catch (e) {} });
+document.getElementById('cfgForm').addEventListener('submit', function () { zones = zones.filter(function (z) { return z.points.length >= 3; }); ta.value = JSON.stringify(zones); });
+draw();
+</script>
+{% endblock %}

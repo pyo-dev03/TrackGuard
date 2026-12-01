@@ -1,0 +1,42 @@
+{% extends 'blog/base.html' %}{% load static %}
+{% block title %}이벤트{% endblock %}
+{% block colclass %}col-md-10{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'monitor/monitor.css' %}">
+<h2>침입 이벤트</h2>
+<p class="text-muted">TrackGuard : 같은 객체(track ID)는 이벤트 하나로 묶어 기록합니다.</p>
+<div class="tg-cards">
+  <div class="tg-card warn"><small>진행 중</small><b>{{ summary.active }}</b></div>
+  <div class="tg-card"><small>미확인</small><b>{{ summary.unacked }}</b></div>
+  <div class="tg-card"><small>오늘</small><b>{{ summary.today }}</b></div>
+  <div class="tg-card"><small>전체</small><b>{{ summary.total }}</b></div>
+</div>
+<div class="tg-filters">
+  <a href="?" class="{% if not status and not unacked and not label and not device %}on{% endif %}">전체</a>
+  <a href="?status=active" class="{% if status == 'active' %}on{% endif %}">진행 중</a>
+  <a href="?unacked=1" class="{% if unacked %}on{% endif %}">미확인</a>
+  {% for l in labels %}<a href="?label={{ l.label|urlencode }}" class="{% if label == l.label %}on{% endif %}">{{ l.label }} {{ l.n }}</a>{% endfor %}
+  {% for d in devices %}<a href="?device={{ d.id }}" class="{% if device == d.id|stringformat:'s' %}on{% endif %}">📷 {{ d.name }}</a>{% endfor %}
+</div>
+{% for e in page %}
+  {% with c=e.cover %}
+  <a class="tg-event" href="{% url 'event_detail' e.id %}">
+    {% if c %}<img src="{{ c.thumbnail.url|default:c.image.url }}" alt="">{% else %}<div class="noimg"></div>{% endif %}
+    <div>
+      <div><span class="tg-badge {{ e.status }}">{{ e.get_status_display }}</span>
+        {% if e.acknowledged %}<span class="tg-badge ok">확인</span>{% else %}<span class="tg-badge unacked">미확인</span>{% endif %}
+        <b>{{ e.label }}</b> · {{ e.zone|default:"전체" }} · track #{{ e.track_id }}</div>
+      <div class="text-muted">{{ e.started_at|date:"Y-m-d H:i:s" }} · 체류 {{ e.dwell_display }} · 📷 {{ e.device.name }} · 사진 {{ e.images.all|length }}장</div>
+    </div>
+  </a>
+  {% endwith %}
+{% empty %}
+  <p>이벤트가 없습니다. Edge 에서 <code>python detect.py --source 0</code> 을 실행하세요.</p>
+{% endfor %}
+{% if page.has_other_pages %}
+<p>{% if page.has_previous %}<a href="?{{ request.GET.urlencode }}&page={{ page.previous_page_number }}">← 이전</a>{% endif %}
+  {{ page.number }} / {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?{{ request.GET.urlencode }}&page={{ page.next_page_number }}">다음 →</a>{% endif %}</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if summary.active %}<script>setTimeout(function(){ location.reload(); }, 10000);</script>{% endif %}{% endblock %}

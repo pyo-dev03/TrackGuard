@@ -4,3 +4,5 @@ djangorestframework==3.18.1
 pillow==12.3.0
 sqlparse==0.6.0
 coverage==7.16.2
+requests>=2.32
+google-auth>=2.40   # FCM 푸시 (선택 : 없으면 푸시만 건너뜀)

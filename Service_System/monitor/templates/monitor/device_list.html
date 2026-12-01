@@ -1,0 +1,32 @@
+{% extends 'blog/base.html' %}{% load static %}
+{% block title %}장치{% endblock %}
+{% block colclass %}col-md-10{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'monitor/monitor.css' %}">
+<h2>Edge 장치</h2>
+{% if new_key %}
+<div class="alert alert-warning">
+  <b>{{ new_key.0.name }}</b> 장치 보안키 (지금 한 번만 표시됩니다. 서버에는 해시만 저장)
+  <div class="tg-key">export TRACKGUARD_DEVICE_KEY={{ new_key.1 }}</div>
+  Edge PC 의 환경변수로 설정하세요. 저장소 · 코드에 넣지 마세요.
+</div>
+{% endif %}
+<table class="table">
+  <tr><th>이름</th><th>상태</th><th>마지막 접속</th><th>경비</th><th>이벤트</th><th>키</th></tr>
+  {% for d in devices %}
+  <tr>
+    <td><a href="{% url 'device_detail' d.id %}">{{ d.name }}</a></td>
+    <td>{% if d.revoked %}<span class="tg-badge offline">폐기</span>{% elif d.is_online %}<span class="tg-badge online">● 온라인</span>{% else %}<span class="tg-badge offline">오프라인</span>{% endif %}</td>
+    <td>{{ d.last_seen|date:"m-d H:i:s"|default:"-" }}</td>
+    <td>{% if d.config.armed %}ON{% else %}OFF{% endif %}</td>
+    <td>{{ d.event_count }}{% if d.active_events %} <span class="tg-badge active">진행 {{ d.active_events }}</span>{% endif %}</td>
+    <td><code>{{ d.masked_key }}</code></td>
+  </tr>
+  {% empty %}<tr><td colspan="6">등록된 장치가 없습니다.</td></tr>{% endfor %}
+</table>
+<form method="post" class="form-inline">{% csrf_token %}
+  <input name="name" class="form-control" placeholder="장치 이름 (예: 현관 카메라)" maxlength="64">
+  <button class="btn btn-primary">장치 등록 · 키 발급</button>
+  {% if error %}<span class="tg-error">{{ error }}</span>{% endif %}
+</form>
+{% endblock %}

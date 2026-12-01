@@ -17,7 +17,7 @@ class WebViewTest(TempMediaMixin, TestCase):
 
     def test_post_list_shows_title_and_thumbnail(self):
         res = self.client.get('/')
-        self.assertContains(res, 'Photo blog')
+        self.assertContains(res, 'TrackGuard')  # FinalTerm : 사이트 이름 변경
         self.assertContains(res, '서진이')
         self.assertContains(res, self.post.thumbnail.url)
 

@@ -1,7 +1,8 @@
 """
-PhotoBlogServer - Django settings
+TrackGuard Service System - Django settings
 
-강의자료(1) ch05 "모바일 앱으로 사용하는 기본 포토 블로그" 의 서버.
+공통평가 01·02 PhotoBlogServer 에 FinalTerm monitor 앱(이벤트 · 장치 · 원격 설정 · 푸시)을 추가했다.
+비밀 값은 환경변수로만 받는다 : DJANGO_SECRET_KEY, DJANGO_DEBUG, FCM_SERVICE_ACCOUNT_FILE
 """
 import os
 from pathlib import Path
@@ -20,7 +21,8 @@ DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 #   127.0.0.1 / localhost : 브라우저, telnet
 #   10.0.2.2              : Android 에뮬레이터에서 바라본 호스트 PC
 #   .pythonanywhere.com   : 클라우드 배포
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '10.0.2.2', '.pythonanywhere.com']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '10.0.2.2', '.pythonanywhere.com'] + [
+    h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -30,6 +32,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'blog',
+    'monitor',          # FinalTerm : TrackGuard 이벤트 · 장치 · 푸시
     'rest_framework',
     'rest_framework.authtoken',
 ]
@@ -94,6 +97,8 @@ LOGIN_URL = '/admin/login/'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        # FinalTerm : Edge 장치 보안키 'Authorization: Device <key>'
+        'monitor.authentication.DeviceKeyAuthentication',
         # 강의자료 p.8, p.21 : 'Authorization: Token <key>'
         'rest_framework.authentication.TokenAuthentication',
         # ch03 curl 실습 호환 : 'Authorization: JWT <key>'

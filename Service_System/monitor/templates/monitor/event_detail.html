@@ -1,0 +1,55 @@
+{% extends 'blog/base.html' %}{% load static %}
+{% block title %}이벤트 #{{ event.id }}{% endblock %}
+{% block colclass %}col-md-10{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'monitor/monitor.css' %}">
+<p><a href="{% url 'event_list' %}">← 이벤트 목록</a></p>
+<h2>{{ event.label }} · {{ event.zone|default:"전체" }} <small>track #{{ event.track_id }}</small></h2>
+<p><span class="tg-badge {{ event.status }}">{{ event.get_status_display }}</span>
+   {% if event.acknowledged %}<span class="tg-badge ok">확인 {{ event.acknowledged_at|date:"m-d H:i" }}</span>{% else %}<span class="tg-badge unacked">미확인</span>{% endif %}</p>
+{% if images %}
+<div class="tg-frame" id="frame"><img id="frameImg" src="" alt=""></div>
+<div class="text-muted" id="frameInfo"></div>
+<div class="tg-strip" id="strip"></div>
+<label><input type="checkbox" id="showBoxes" checked> 검출 박스 표시</label>
+{% else %}<p class="text-muted">아직 사진이 올라오지 않았습니다.</p>{% endif %}
+<table class="tg-meta">
+  <tr><td>장치</td><td>{{ event.device.name }}</td></tr>
+  <tr><td>시작</td><td>{{ event.started_at|date:"Y-m-d H:i:s" }}</td></tr>
+  <tr><td>마지막 확인</td><td>{{ event.last_seen|date:"Y-m-d H:i:s" }}</td></tr>
+  <tr><td>종료</td><td>{{ event.ended_at|date:"Y-m-d H:i:s"|default:"-" }} {% if event.end_reason %}({{ event.end_reason }}){% endif %}</td></tr>
+  <tr><td>체류 시간</td><td><b>{{ event.dwell_display }}</b></td></tr>
+  <tr><td>최고 신뢰도</td><td>{{ event.confidence|floatformat:2 }}</td></tr>
+  <tr><td>푸시</td><td>{{ event.push_status|default:"-" }}</td></tr>
+  {% if event.post_id %}<tr><td>블로그</td><td><a href="{% url 'post_detail' event.post_id %}">게시물 #{{ event.post_id }}</a></td></tr>{% endif %}
+</table>
+<form method="post" action="{% url 'event_ack' event.id %}">{% csrf_token %}
+  <input type="hidden" name="value" value="{% if event.acknowledged %}0{% else %}1{% endif %}">
+  <button class="btn {% if event.acknowledged %}btn-default{% else %}btn-primary{% endif %}">{% if event.acknowledged %}확인 취소{% else %}확인 (Ack){% endif %}</button>
+</form>
+{% endblock %}
+{% block scripts %}
+{% if images %}
+<script>
+var frames = {{ images_json|safe }}, target = {{ event.track_id }}, cur = 0;
+for (var i = 0; i < frames.length; i++) if (frames[i].cover) cur = i;
+function show(k) {
+  cur = k; var f = frames[k], box = document.getElementById('frame');
+  document.getElementById('frameImg').src = f.url;
+  document.querySelectorAll('.tg-box').forEach(function (b) { b.remove(); });
+  if (document.getElementById('showBoxes').checked) f.dets.forEach(function (d) {
+    var b = document.createElement('div'); b.className = 'tg-box' + (d.track_id === target ? ' target' : '');
+    b.style.left = (d.box[0] * 100) + '%'; b.style.top = (d.box[1] * 100) + '%';
+    b.style.width = ((d.box[2] - d.box[0]) * 100) + '%'; b.style.height = ((d.box[3] - d.box[1]) * 100) + '%';
+    var s = document.createElement('span'); s.textContent = '#' + d.track_id + ' ' + d.label + ' ' + (d.confidence || 0).toFixed(2);
+    b.appendChild(s); box.appendChild(b);
+  });
+  document.getElementById('frameInfo').textContent = (k + 1) + ' / ' + frames.length + ' · ' + f.captured + (f.cover ? ' · 대표 사진' : '');
+  document.querySelectorAll('#strip img').forEach(function (im, j) { im.className = j === k ? 'sel' : ''; });
+}
+frames.forEach(function (f, j) { var im = document.createElement('img'); im.src = f.url; im.onclick = function () { show(j); }; document.getElementById('strip').appendChild(im); });
+document.getElementById('showBoxes').onchange = function () { show(cur); };
+show(cur);
+</script>
+{% endif %}
+{% endblock %}

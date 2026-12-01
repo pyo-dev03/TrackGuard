@@ -1,0 +1,33 @@
+/* TrackGuard 관제 화면 */
+.tg-cards { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 18px; }
+.tg-card { flex: 1 1 120px; border: 1px solid #e3e3e3; border-radius: 10px; padding: 10px 14px; background: #fafafa; }
+.tg-card b { display: block; font-size: 26px; line-height: 1.2; }
+.tg-card.warn b { color: #b3261e; }
+.tg-filters { margin-bottom: 14px; }
+.tg-filters a { display: inline-block; padding: 3px 10px; margin: 0 4px 6px 0; border-radius: 14px; border: 1px solid #ccc; color: #444; }
+.tg-filters a.on { background: #6750a4; border-color: #6750a4; color: #fff; text-decoration: none; }
+.tg-event { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px solid #eee; color: inherit; }
+.tg-event:hover { background: #f7f5fb; text-decoration: none; color: inherit; }
+.tg-event img, .tg-event .noimg { width: 140px; height: 96px; object-fit: cover; border-radius: 8px; background: #ddd; flex: none; }
+.tg-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; margin-right: 4px; }
+.tg-badge.active { background: #b3261e; color: #fff; }
+.tg-badge.ended { background: #e0e0e0; color: #444; }
+.tg-badge.unacked { background: #fff3cd; color: #7a5b00; }
+.tg-badge.ok { background: #d8f0de; color: #1b7f3b; }
+.tg-badge.online { background: #d8f0de; color: #1b7f3b; }
+.tg-badge.offline { background: #eee; color: #777; }
+.tg-frame { position: relative; display: inline-block; max-width: 100%; }
+.tg-frame img { max-width: 100%; display: block; border-radius: 8px; }
+.tg-box { position: absolute; border: 2px solid #4caf50; pointer-events: none; }
+.tg-box.target { border-color: #e53935; border-width: 3px; }
+.tg-box span { position: absolute; top: -20px; left: -2px; background: #4caf50; color: #fff; font-size: 11px; padding: 1px 4px; white-space: nowrap; }
+.tg-box.target span { background: #e53935; }
+.tg-strip { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; }
+.tg-strip img { height: 64px; border-radius: 6px; cursor: pointer; opacity: .6; border: 2px solid transparent; }
+.tg-strip img.sel { opacity: 1; border-color: #6750a4; }
+.tg-meta td { padding: 3px 14px 3px 0; }
+.tg-key { font-family: monospace; background: #fff3cd; padding: 8px 10px; border-radius: 6px; word-break: break-all; }
+.tg-roi { position: relative; display: inline-block; max-width: 100%; background: #222; min-width: 320px; min-height: 180px; }
+.tg-roi img { max-width: 100%; display: block; }
+.tg-roi svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: crosshair; }
+.tg-error { color: #b3261e; }

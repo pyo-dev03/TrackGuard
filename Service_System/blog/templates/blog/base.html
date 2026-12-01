@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Intruder Detection{% endblock %} · Photo blog</title>
+    <title>{% block title %}Image Blog{% endblock %} · TrackGuard</title>
     {# CDN 이 막힌 환경(PythonAnywhere 무료 계정 등)에서도 동작하도록 정적 파일로 포함 #}
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/blog.css' %}">
@@ -23,9 +23,11 @@
                 <a href="{% url 'admin:login' %}?next={{ request.path }}" title="로그인"><span class="glyphicon glyphicon-lock"></span></a>
             {% endif %}
         </div>
-        <h1><a href="/">Intruder Detection</a></h1>
+        <h1><a href="/">TrackGuard</a></h1>
         <nav class="main-nav">
-            <a href="{% url 'post_list' %}" class="{% if request.resolver_match.url_name == 'post_list' %}active{% endif %}">감지 목록</a>
+            <a href="{% url 'event_list' %}" class="{% if request.resolver_match.url_name == 'event_list' or request.resolver_match.url_name == 'event_detail' %}active{% endif %}">이벤트</a>
+            <a href="{% url 'device_list' %}" class="{% if request.resolver_match.url_name == 'device_list' or request.resolver_match.url_name == 'device_detail' %}active{% endif %}">장치</a>
+            <a href="{% url 'post_list' %}" class="{% if request.resolver_match.url_name == 'post_list' %}active{% endif %}">Image Blog</a>
             <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">대시보드</a>
             <a href="/api_root/">REST API</a>
         </nav>
