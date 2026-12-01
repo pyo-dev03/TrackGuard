@@ -13,7 +13,7 @@ Root
  │    └─ tests/test_trackguard.py   가림 · 교차 시나리오 테스트
  ├─ Service_System/          Django (blog: 기존 Image Blog, monitor: FinalTerm 이벤트 · 장치 · 푸시)
  ├─ Client_System/           Android Native App (Java)
- ├─ docs/                    테스트 시나리오, 우선순위
+ ├─ docs/                    테스트 시나리오, 우선순위, 캡처 가이드, 구두 확인 대비
  ├─ FinalTerm 보고서.pptx     (제출 시 추가)
  └─ url.txt                  서비스 URL, 저장소 주소, 조회용 계정
 ```
