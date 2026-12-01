@@ -37,9 +37,11 @@ class EngineLiveServerTest(LiveServerTestCase):
         self.assertIn('If-None-Match → 304 Not Modified', names)
         self.assertIn('author 위조 무시(서버가 지정)', names)
 
-    def test_anonymous_scenario_skips_upload(self):
+    def test_anonymous_scenario_is_rejected(self):
+        # FinalTerm 개인정보 보호 : 토큰 없이는 목록 조회도 401
         report = PhotoBlogApiEngine(self.live_server_url).run(self.image)
-        self.assertTrue(report.ok, report.render())
+        self.assertFalse(report.ok)
+        self.assertIn('401', report.render())
         self.assertNotIn('토큰 POST → 201 Created', [r.name for r in report.results])
 
     def test_upload_failure_is_reported(self):
@@ -48,7 +50,7 @@ class EngineLiveServerTest(LiveServerTestCase):
         self.assertEqual(failed, ['토큰 POST → 201 Created'])
 
     def test_get_only_scenario(self):
-        report = PhotoBlogApiEngine(self.live_server_url).run()
+        report = PhotoBlogApiEngine(self.live_server_url, token=self.token).run()
         self.assertTrue(report.ok)
         self.assertIn('결과:', report.render())
 

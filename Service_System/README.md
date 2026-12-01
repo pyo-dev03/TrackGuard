@@ -11,8 +11,21 @@ mkvirtualenv tg --python=python3.13 && pip install -r requirements.txt
 python manage.py migrate && python manage.py collectstatic --noinput
 python manage.py createsuperuser && python manage.py create_device <username> front-cam
 ```
-Web 탭 : Source code `~/TrackGuard/Service_System`, WSGI 에서 `mysite.settings`, Static `/static/` → `staticfiles`, `/media/` → `media`,
+Web 탭 : Source code `~/TrackGuard/Service_System`, WSGI 에서 `mysite.settings`, Static `/static/` → `staticfiles` **하나만**,
+Security 에서 **Force HTTPS 켜기**.
 환경변수(DJANGO_SECRET_KEY, DJANGO_DEBUG=0, FCM_SERVICE_ACCOUNT_FILE)는 WSGI 파일 상단에서 `os.environ[...]` 로 지정 (저장소에 넣지 않음).
+
+### 개인정보 · 보안 (FinalTerm)
+
+- **`/media/` 정적 매핑을 만들지 않는다.** 침입 사진은 `mysite/protected_media.py` 가 로그인 · 소유자를 확인한 뒤에만 응답한다
+  (매핑을 만들면 웹 서버가 이 검사 없이 사진을 공개함). 남의 사진 · 익명 요청은 모두 404.
+- 블로그 목록 · 상세 · 대시보드와 `/api_root/Post/` 도 로그인 필요, 관리자가 아니면 본인 게시물만 보인다.
+- `DJANGO_DEBUG=0` 인데 `DJANGO_SECRET_KEY` 가 없으면 서버가 시작하지 않는다 (저장소의 개발용 키로 운영 방지).
+  운영에서는 https 강제, 보안 쿠키, `X-Frame-Options: DENY` 가 켜진다.
+- `/api-token-auth/` 는 IP 당 분당 10회 (비밀번호 무차별 대입 방지).
+- 채점용 **조회 계정**은 `is_staff=True`, `is_superuser=False`, 권한 없음으로 만든다 → 이벤트 · 사진은 보이지만 관리자 화면에서 수정 불가.
+  `url.txt` 에는 이 계정만 적는다.
+- 푸시(FCM) 메시지에는 사진이 들어가지 않는다 (구역 · 클래스 · 신뢰도 · 장치 이름과 이벤트 번호만). 서비스 계정 JSON 은 저장소 밖에 둔다.
 
 # (기존) PhotoBlogServer
 

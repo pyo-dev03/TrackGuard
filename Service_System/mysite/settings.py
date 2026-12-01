@@ -95,6 +95,19 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 LOGIN_URL = '/admin/login/'
 
+# ---- 운영 보안 (DJANGO_DEBUG=0 일 때만) ----
+if not DEBUG:
+    if SECRET_KEY.startswith('django-insecure-'):
+        # 저장소에 공개된 기본 키로 운영하면 세션 · 비밀번호 재설정 토큰을 위조할 수 있음
+        raise RuntimeError('운영(DJANGO_DEBUG=0)에서는 DJANGO_SECRET_KEY 환경변수를 반드시 지정하세요')
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')   # PythonAnywhere 는 앞단에서 HTTPS 종료
+    SECURE_SSL_REDIRECT = True          # http 로 오면 https 로
+    SESSION_COOKIE_SECURE = True        # 로그인 쿠키는 https 로만
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         # FinalTerm : Edge 장치 보안키 'Authorization: Device <key>'
@@ -106,9 +119,12 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
+    # 개인정보 보호 : 기본값을 '로그인 필요'로 (익명 조회 허용은 각 API 에서 명시해야만 가능)
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+        'rest_framework.permissions.IsAuthenticated',
     ],
+    # 로그인(토큰 발급) 무차별 대입 방지 : IP 당 분당 10회
+    'DEFAULT_THROTTLE_RATES': {'login': '10/min'},
     # 페이지네이션 없음 : Android 클라이언트(강의자료 p.22)가 응답을 JSONArray 로 바로 파싱함
     'DEFAULT_PAGINATION_CLASS': None,
 }

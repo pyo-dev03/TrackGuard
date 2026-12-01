@@ -97,7 +97,7 @@ tg.fcm.appId=...   tg.fcm.apiKey=...   tg.fcm.projectId=...   tg.fcm.senderId=..
 |---|---|---|
 | `TRACKGUARD_HOST` | Edge | 서버 주소 |
 | `TRACKGUARD_DEVICE_KEY` | Edge | 장치 보안키 |
-| `DJANGO_SECRET_KEY` | Service | 운영 비밀키 |
+| `DJANGO_SECRET_KEY` | Service | 운영 비밀키 (`DJANGO_DEBUG=0` 이면 필수, 없으면 서버가 시작 안 함) |
 | `DJANGO_DEBUG` | Service | 운영은 `0` |
 | `DJANGO_ALLOWED_HOSTS` | Service | 추가 호스트 (쉼표 구분, 선택) |
 | `FCM_SERVICE_ACCOUNT_FILE` 또는 `FCM_SERVICE_ACCOUNT_JSON` | Service | FCM 서비스 계정 (선택, 없으면 푸시 건너뜀) |
@@ -107,7 +107,7 @@ tg.fcm.appId=...   tg.fcm.apiKey=...   tg.fcm.projectId=...   tg.fcm.senderId=..
 ```bash
 cd Edge_System/yolov5 && python -m pytest tests/test_trackguard.py     # 22개: 추적·교차·가림·ROI·이벤트·스케줄
 python eval/run_scenarios.py                                            # S1~S8 비교표 (YOLOv5 불필요)
-cd Service_System && python manage.py test                              # 177개 (FinalTerm monitor 35개 포함, Edge 실서버 연동 2개)
+cd Service_System && python manage.py test                              # 186개 (FinalTerm monitor 40개 · 사진 접근 제어 포함, Edge 실서버 연동 2개)
 ```
 
 ## REST API (FinalTerm 추가분)

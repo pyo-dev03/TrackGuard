@@ -26,14 +26,16 @@ public class AppSettings {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** "vyjsjs.pythonanywhere.com/" → "http://vyjsjs.pythonanywhere.com" */
+    /** "vyjsjs.pythonanywhere.com/" → "https://vyjsjs.pythonanywhere.com",  "10.0.2.2:8000" → "http://10.0.2.2:8000" */
     public static String normalize(String url) {
         String u = url == null ? "" : url.trim();
         while (u.endsWith("/")) {
             u = u.substring(0, u.length() - 1);
         }
         if (!u.isEmpty() && !u.startsWith("http://") && !u.startsWith("https://")) {
-            u = "http://" + u;
+            // 로컬 개발 서버만 http, 그 외(배포 서버)는 https (평문 http 는 network_security_config 에서 차단)
+            boolean local = u.startsWith("10.0.2.2") || u.startsWith("localhost") || u.startsWith("127.0.0.1");
+            u = (local ? "http://" : "https://") + u;
         }
         return u;
     }

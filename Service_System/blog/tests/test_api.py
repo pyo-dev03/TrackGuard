@@ -36,7 +36,15 @@ class PostApiTestBase(TempMediaMixin, APITestCase):
         return self.client.post(API, data, format='multipart')
 
 
-class ApiRootTest(PostApiTestBase):
+class AuthedReadBase(PostApiTestBase):
+    """FinalTerm 개인정보 보호 : 조회도 로그인 필요 → 읽기 테스트는 작성자 토큰으로"""
+
+    def setUp(self):
+        super().setUp()
+        self.auth()
+
+
+class ApiRootTest(AuthedReadBase):
     def test_api_root_lists_post_endpoint(self):
         res = self.client.get('/api_root/', HTTP_ACCEPT='application/json')
         self.assertEqual(res.status_code, 200)
@@ -49,7 +57,17 @@ class ApiRootTest(PostApiTestBase):
             self.assertIn(method, res['Allow'])
 
 
-class PostListApiTest(PostApiTestBase):
+class PostListApiTest(AuthedReadBase):
+    def test_anonymous_list_is_rejected(self):
+        self.client.credentials()
+        self.assertEqual(self.client.get(API).status_code, 401)
+
+    def test_other_users_posts_are_hidden(self):
+        mine = self.create_post(title='mine')
+        theirs = self.create_post(author=self.other, title='theirs')
+        self.assertEqual([p['id'] for p in self.client.get(API).json()], [mine.id])
+        self.assertEqual(self.client.get('%s%d/' % (API, theirs.pk)).status_code, 404)
+
     def test_empty_list_is_json_array(self):
         res = self.client.get(API)
         self.assertEqual(res.status_code, 200)
@@ -109,7 +127,7 @@ class PostListApiTest(PostApiTestBase):
         self.assertEqual(self.client.get(API).status_code, 401)
 
 
-class ConditionalGetTest(PostApiTestBase):
+class ConditionalGetTest(AuthedReadBase):
     """편의기능 ① : ETag / 304 Not Modified / since 증분 동기화"""
 
     def test_etag_header_present(self):
@@ -277,11 +295,11 @@ class OwnershipTest(PostApiTestBase):
     def test_other_user_cannot_patch(self):
         self.auth(self.other_token)
         res = self.client.patch(self.url, {'title': 'hacked'}, format='multipart')
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 404)   # 남의 글은 존재 자체를 보이지 않음
 
     def test_other_user_cannot_delete(self):
         self.auth(self.other_token)
-        self.assertEqual(self.client.delete(self.url).status_code, 403)
+        self.assertEqual(self.client.delete(self.url).status_code, 404)
         self.assertTrue(Post.objects.filter(pk=self.post.pk).exists())
 
     def test_owner_can_delete(self):

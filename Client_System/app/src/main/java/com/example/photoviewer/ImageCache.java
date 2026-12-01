@@ -29,6 +29,7 @@ public final class ImageCache {
 
     private final LruCache<String, Bitmap> memory;
     private final File dir;
+    private final AppSettings settings;
 
     public static final class Result {
         public final Bitmap bitmap;
@@ -60,6 +61,20 @@ public final class ImageCache {
         dir = new File(context.getCacheDir(), "images");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
+        settings = new AppSettings(context);
+    }
+
+    static boolean sameOrigin(String a, String b) {
+        try {
+            URL x = new URL(a);
+            URL y = new URL(b);
+            return x.getProtocol().equalsIgnoreCase(y.getProtocol())
+                    && x.getHost().equalsIgnoreCase(y.getHost())
+                    && (x.getPort() == -1 ? x.getDefaultPort() : x.getPort())
+                    == (y.getPort() == -1 ? y.getDefaultPort() : y.getPort());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     public Result load(String url, int maxDim) throws IOException {
@@ -80,6 +95,12 @@ public final class ImageCache {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(5000);
         conn.setReadTimeout(10000);
+        // FinalTerm 개인정보 보호 : 서버가 사진을 로그인 사용자에게만 주므로 토큰을 붙인다.
+        // 토큰 유출 방지 : 로그인한 그 서버(같은 scheme · host · port)로 가는 요청에만 붙임
+        String token = settings.getToken();
+        if (token != null && sameOrigin(url, settings.getServerUrl())) {
+            conn.setRequestProperty("Authorization", "Token " + token);
+        }
         try {
             int code = conn.getResponseCode();
             if (code != HttpURLConnection.HTTP_OK) {

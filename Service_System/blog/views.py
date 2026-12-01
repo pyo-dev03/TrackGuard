@@ -21,15 +21,22 @@ from .serializers import PostSerializer
 # --------------------------------------------------------------------------
 # 웹 페이지 (ch03)
 # --------------------------------------------------------------------------
+def visible_posts(user):
+    """개인정보 보호 : 침입 사진은 로그인한 본인(관리자 · 조회용 staff 계정은 전체)만 본다"""
+    qs = Post.objects.all()
+    return qs if user.is_staff else qs.filter(author=user)
+
+
+@login_required
 def post_list(request):
-    base = (Post.objects.filter(published_date__lte=timezone.now())
+    base = (visible_posts(request.user).filter(published_date__lte=timezone.now())
             .select_related('author').order_by('-published_date', '-id'))
     try:
         posts = filter_posts(base, request.GET)
     except ValueError:
         posts = base
     label = request.GET.get('label', '').strip()
-    stats = detection_stats(Post.objects.all())
+    stats = detection_stats(visible_posts(request.user))
     return render(request, 'blog/post_list.html', {
         'posts': posts,
         'label': label,
@@ -40,10 +47,11 @@ def post_list(request):
     })
 
 
+@login_required
 def dashboard(request):
     """편의기능 ① : 침입 감지 대시보드 (요약 카드, 시간대별/클래스별 차트, 최근 감지, 장치 상태)"""
-    stats = detection_stats(Post.objects.all())
-    recent = (Post.objects.filter(source=Post.SOURCE_EDGE)
+    stats = detection_stats(visible_posts(request.user))
+    recent = (visible_posts(request.user).filter(source=Post.SOURCE_EDGE)
               .select_related('author').order_by('-published_date', '-id')[:12])
     max_hour = max(stats['by_hour_counts'] or [0]) or 1
     max_label = max([x['count'] for x in stats['by_label']] or [0]) or 1
@@ -60,7 +68,7 @@ def dashboard(request):
 @login_required
 def post_ack(request, pk):
     """편의기능 ① : 웹에서 감지 이벤트 확인 처리"""
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(visible_posts(request.user), pk=pk)
     if request.method == 'POST' and (post.author_id == request.user.id or request.user.is_staff):
         post.acknowledged = request.POST.get('value', '1') == '1'
         post.acknowledged_at = timezone.now() if post.acknowledged else None
@@ -71,8 +79,9 @@ def post_ack(request, pk):
     return redirect('post_detail', pk=post.pk)
 
 
+@login_required
 def post_detail(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(visible_posts(request.user), pk=pk)
     return render(request, 'blog/post_detail.html', {'post': post})
 
 
@@ -143,10 +152,11 @@ class BlogImages(viewsets.ModelViewSet):
     """
     queryset = Post.objects.all()
     serializer_class = PostSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
+    # 개인정보 보호 : 조회도 로그인 필요 (침입 사진이 익명으로 보이지 않게)
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
 
     def get_queryset(self):
-        qs = Post.objects.select_related('author').order_by('-published_date', '-id')
+        qs = visible_posts(self.request.user).select_related('author').order_by('-published_date', '-id')
         params = self.request.query_params
         keyword = params.get('search', '').strip()
         if keyword:
@@ -168,7 +178,7 @@ class BlogImages(viewsets.ModelViewSet):
     # ---- 공통평가02 편의기능 ① : 감지 통계 / 확인 처리 ----------------------
     @action(detail=False, methods=['get'])
     def stats(self, request):
-        return Response(detection_stats(Post.objects.all()))
+        return Response(detection_stats(visible_posts(request.user)))
 
     @action(detail=True, methods=['post'])
     def ack(self, request, pk=None):
@@ -183,7 +193,7 @@ class BlogImages(viewsets.ModelViewSet):
     # ---- 편의기능 ① : ETag 기반 조건부 GET ---------------------------------
     def _list_etag(self, queryset):
         agg = queryset.aggregate(n=Count('id'), last=Max('updated_date'), top=Max('id'))
-        total = Post.objects.count()  # 삭제 감지를 위해 전체 개수도 포함
+        total = visible_posts(self.request.user).count()  # 삭제 감지를 위해 전체 개수도 포함
         raw = '|'.join(str(v) for v in (
             agg['n'], agg['last'], agg['top'], total,
             self.request.get_host(), self.request.get_full_path(),

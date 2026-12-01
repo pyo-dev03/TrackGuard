@@ -76,6 +76,7 @@ public class SettingsActivity extends AppCompatActivity {
         btnLogin.setOnClickListener(v -> login());
         findViewById(R.id.btnLogout).setOnClickListener(v -> Push.unregister(this, () -> { // FinalTerm : 푸시 토큰 해제
             settings.logout();
+            ImageCache.get(this).clear();   // 개인정보 보호 : 로그아웃하면 저장해 둔 침입 사진도 지움
             render();
         }));
 

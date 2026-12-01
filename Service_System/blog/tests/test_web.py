@@ -14,6 +14,20 @@ class WebViewTest(TempMediaMixin, TestCase):
         self.other = User.objects.create_user('other', password='pw-12345!')
         self.post = Post.objects.create(author=self.user, title='서진이', text='그림',
                                         published_date=timezone.now(), image=make_upload())
+        self.client.login(username='writer', password='pw-12345!')
+
+    def test_anonymous_is_redirected_to_login(self):
+        self.client.logout()
+        for url in ('/', '/dashboard/', '/post/%d/' % self.post.pk):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 302, url)
+            self.assertIn('/admin/login/', res['Location'])
+
+    def test_other_users_post_is_hidden(self):
+        self.client.logout()
+        self.client.login(username='other', password='pw-12345!')
+        self.assertNotContains(self.client.get('/'), '서진이')
+        self.assertEqual(self.client.get('/post/%d/' % self.post.pk).status_code, 404)
 
     def test_post_list_shows_title_and_thumbnail(self):
         res = self.client.get('/')
@@ -42,6 +56,7 @@ class WebViewTest(TempMediaMixin, TestCase):
         self.assertEqual(self.client.get('/post/9999/').status_code, 404)
 
     def test_new_requires_login(self):
+        self.client.logout()
         res = self.client.get('/post/new/')
         self.assertEqual(res.status_code, 302)
         self.assertIn('/admin/login/', res['Location'])

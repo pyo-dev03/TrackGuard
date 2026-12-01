@@ -309,3 +309,51 @@ class PushTests(Base):
         self.assertEqual(post.call_count, 2)
         self.assertEqual(res.data['push_status'], 'sent 1/2, failed 1')
         self.assertFalse(PushToken.objects.filter(token='dead').exists())  # 무효 토큰 정리
+
+
+class ProtectedMediaTests(Base):
+    """개인정보 보호 : /media/ 사진은 로그인한 소유자(또는 staff)만, 나머지는 모두 404"""
+
+    def setUp(self):
+        super().setUp()
+        ev = self.enter().data
+        self.upload(ev['id'])
+        img = self.app.get(f'/api_root/events/{ev["id"]}/images/').data[0]
+        self.path = img['image'].split('://', 1)[1].split('/', 1)[1]   # media/events/...
+        self.thumb = img['thumbnail'].split('://', 1)[1].split('/', 1)[1]
+        self.post_path = '/' + Event.objects.get(pk=ev['id']).post.image.url.lstrip('/')
+
+    def get(self, client, path):
+        res = client.get('/' + path.lstrip('/'))
+        if hasattr(res, 'streaming_content'):
+            b''.join(res.streaming_content)
+        return res.status_code
+
+    def test_owner_token_can_read_photo_and_thumbnail(self):
+        self.assertEqual(self.get(self.app, self.path), 200)
+        self.assertEqual(self.get(self.app, self.thumb), 200)
+        self.assertEqual(self.get(self.app, self.post_path), 200)
+
+    def test_owner_session_can_read_photo(self):
+        web = APIClient()
+        web.force_login(self.user)
+        self.assertEqual(self.get(web, self.path), 200)
+
+    def test_anonymous_and_other_user_get_404(self):
+        self.assertEqual(self.get(APIClient(), self.path), 404)
+        self.assertEqual(self.get(APIClient(), self.post_path), 404)
+        self.assertEqual(self.get(self.stranger, self.path), 404)
+        bad = APIClient()
+        bad.credentials(HTTP_AUTHORIZATION='Token not-a-real-token')
+        self.assertEqual(self.get(bad, self.path), 404)
+
+    def test_staff_viewer_can_read(self):
+        viewer = User.objects.create_user('viewer', password='pw-12345678', is_staff=True)
+        c = APIClient()
+        c.force_login(viewer)
+        self.assertEqual(self.get(c, self.path), 200)
+
+    def test_path_traversal_and_unknown_files_are_404(self):
+        self.assertEqual(self.get(self.app, 'media/../manage.py'), 404)
+        self.assertEqual(self.get(self.app, 'media/events/../../db.sqlite3'), 404)
+        self.assertEqual(self.get(self.app, 'media/events/2001/01/01/nope.jpg'), 404)

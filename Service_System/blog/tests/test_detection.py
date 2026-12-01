@@ -72,6 +72,7 @@ class DetectionFilterAndStatsTest(PostApiTestBase):
         self.p1 = self.create_post(title='person', detections=DETS, device='cam0')
         self.p2 = self.create_post(title='dog', detections=[{'label': 'dog', 'confidence': 0.7}], device='cam1')
         self.p3 = self.create_post(title='manual')
+        self.auth()
 
     def ids(self, res):
         return sorted(p['id'] for p in res.json())
@@ -105,9 +106,10 @@ class DetectionFilterAndStatsTest(PostApiTestBase):
         self.assertFalse(res.json()['acknowledged'])
 
     def test_ack_requires_owner_or_staff(self):
+        self.client.credentials()
         self.assertEqual(self.client.post('%s%d/ack/' % (API, self.p1.id)).status_code, 401)
         self.auth(self.other_token)
-        self.assertEqual(self.client.post('%s%d/ack/' % (API, self.p1.id)).status_code, 403)
+        self.assertEqual(self.client.post('%s%d/ack/' % (API, self.p1.id)).status_code, 404)
         admin = User.objects.create_user('boss', password='pw', is_staff=True)
         self.auth(Token.objects.create(user=admin))
         self.assertEqual(self.client.post('%s%d/ack/' % (API, self.p1.id)).status_code, 200)
@@ -138,6 +140,7 @@ class DashboardWebTest(PostApiTestBase):
     def setUp(self):
         super().setUp()
         self.post = self.create_post(title='person', detections=DETS, device='cam0')
+        self.client.force_login(self.user)
 
     def test_dashboard_page(self):
         res = self.client.get('/dashboard/')
