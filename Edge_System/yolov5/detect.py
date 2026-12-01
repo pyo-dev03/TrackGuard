@@ -66,6 +66,8 @@ from utils.general import (
 )
 from utils.torch_utils import select_device, smart_inference_mode
 
+from changedetection import ChangeDetection  # added (Ch08 p.11) : 객체 출현 변화 감지 -> Django 서버 전송
+
 
 @smart_inference_mode()
 def run(
@@ -97,6 +99,16 @@ def run(
     half=False,  # use FP16 half-precision inference
     dnn=False,  # use OpenCV DNN for ONNX inference
     vid_stride=1,  # video frame-rate stride
+    server="",  # added : PhotoBlogServer 주소 (기본 PHOTOBLOG_HOST 또는 http://127.0.0.1:8000)
+    username="",  # added : 서버 계정 (기본 PHOTOBLOG_USERNAME)
+    password="",  # added : 서버 비밀번호 (기본 PHOTOBLOG_PASSWORD)
+    device_name="",  # added : Edge 장치 이름 (서버 대시보드에 표시)
+    watch=None,  # added : 서버로 보낼 관심 클래스, 예) --watch person "cell phone"
+    min_frames=3,  # added : N 프레임 연속 검출 시 출현으로 판단 (깜빡임 억제)
+    off_frames=5,  # added : M 프레임 연속 미검출 시 퇴장으로 판단
+    cooldown=10.0,  # added : 같은 클래스 재전송 최소 간격(초)
+    send_conf=0.0,  # added : 서버 전송 최소 신뢰도
+    no_send=False,  # added : 서버 전송 끄기 (기본 detect.py 동작)
 ):
     """Runs YOLOv5 detection inference on various sources like images, videos, directories, streams, etc.
 
@@ -173,6 +185,22 @@ def run(
     stride, names, pt = model.stride, model.names, model.pt
     imgsz = check_img_size(imgsz, s=stride)  # check image size
 
+    cd = None
+    if not no_send:
+        cd = ChangeDetection(  # added (Ch08 p.11)
+            names,
+            host=server or None,
+            username=username or None,
+            password=password or None,
+            device_name=device_name or None,
+            watch=watch,
+            min_conf=send_conf,
+            min_frames=min_frames,
+            off_frames=off_frames,
+            cooldown=cooldown,
+            outbox=str(Path(project) / "outbox"),
+        )
+
     # Dataloader
     bs = 1  # batch_size
     if webcam:
@@ -243,6 +271,8 @@ def run(
             gn = torch.tensor(im0.shape)[[1, 0, 1, 0]]  # normalization gain whwh
             imc = im0.copy() if save_crop else im0  # for save_crop
             annotator = Annotator(im0, line_width=line_thickness, example=str(names))
+            detected = [0 for i in range(len(names))]  # added (Ch08 p.11) : 클래스별 출현 여부
+            detections = []  # added : 서버로 보낼 검출 메타데이터 (클래스, 신뢰도, 박스)
             if len(det):
                 # Rescale boxes from img_size to im0 size
                 det[:, :4] = scale_boxes(im.shape[2:], det[:, :4], im0.shape).round()
@@ -258,6 +288,10 @@ def run(
                     label = names[c]
                     confidence = float(conf)
                     confidence_str = f"{confidence:.2f}"
+                    detected[int(cls)] = 1  # added (Ch08 p.11)
+                    detections.append(
+                        {"label": names[c], "confidence": confidence, "box": [float(x) for x in xyxy]}
+                    )  # added
 
                     if save_csv:
                         write_to_csv(p.name, label, confidence_str)
@@ -273,7 +307,7 @@ def run(
                         with open(f"{txt_path}.txt", "a") as f:
                             f.write(("%g " * len(line)).rstrip() % line + "\n")
 
-                    if save_img or save_crop or view_img:  # Add bbox to image
+                    if save_img or save_crop or view_img or cd is not None:  # Add bbox to image (added: 서버 전송 이미지에도 박스)
                         c = int(cls)  # integer class
                         label = None if hide_labels else (names[c] if hide_conf else f"{names[c]} {conf:.2f}")
                         annotator.box_label(xyxy, label, color=colors(c, True))
@@ -282,6 +316,8 @@ def run(
 
             # Stream results
             im0 = annotator.result()
+            if cd is not None:
+                cd.add(names, detected, save_dir, im0, detections)  # added (Ch08 p.11) : 변화 감지 시 서버 전송
             if view_img:
                 if platform.system() == "Linux" and p not in windows:
                     windows.append(p)
@@ -311,6 +347,9 @@ def run(
 
         # Print time (inference-only)
         LOGGER.info(f"{s}{'' if len(det) else '(no detections), '}{dt[1].dt * 1e3:.1f}ms")
+
+    if cd is not None:
+        cd.close()  # added : 남은 전송 마무리
 
     # Print results
     t = tuple(x.t / seen * 1e3 for x in dt)  # speeds per image
@@ -402,9 +441,20 @@ def parse_opt():
     parser.add_argument("--half", action="store_true", help="use FP16 half-precision inference")
     parser.add_argument("--dnn", action="store_true", help="use OpenCV DNN for ONNX inference")
     parser.add_argument("--vid-stride", type=int, default=1, help="video frame-rate stride")
+    # ---- added : PhotoBlogServer 연동 옵션 (Ch08 + 편의기능 ②) ----
+    parser.add_argument("--server", default="", help="PhotoBlogServer URL, e.g. http://127.0.0.1:8000")
+    parser.add_argument("--username", default="", help="PhotoBlogServer username")
+    parser.add_argument("--password", default="", help="PhotoBlogServer password")
+    parser.add_argument("--device-name", default="", help="edge device name shown on the dashboard")
+    parser.add_argument("--watch", nargs="+", help='classes to report, e.g. --watch person "cell phone"')
+    parser.add_argument("--min-frames", type=int, default=3, help="consecutive frames to confirm appearance")
+    parser.add_argument("--off-frames", type=int, default=5, help="consecutive missing frames to confirm leave")
+    parser.add_argument("--cooldown", type=float, default=10.0, help="min seconds between posts of the same class")
+    parser.add_argument("--send-conf", type=float, default=0.0, help="min confidence to report")
+    parser.add_argument("--no-send", action="store_true", help="do not send detections to the server")
     opt = parser.parse_args()
     opt.imgsz *= 2 if len(opt.imgsz) == 1 else 1  # expand
-    print_args(vars(opt))
+    print_args({k: ("********" if k == "password" and v else v) for k, v in vars(opt).items()})  # added : 비밀번호 출력 숨김
     return opt
 
 
