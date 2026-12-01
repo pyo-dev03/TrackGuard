@@ -33,6 +33,7 @@ import csv
 import os
 import platform
 import sys
+import time  # added (FinalTerm) : 이벤트 시각
 from glob import glob, has_magic
 from pathlib import Path
 
@@ -67,6 +68,8 @@ from utils.general import (
 from utils.torch_utils import select_device, smart_inference_mode
 
 from changedetection import ChangeDetection  # added (Ch08 p.11) : 객체 출현 변화 감지 -> Django 서버 전송
+from trackguard.config import DeviceConfig  # added (FinalTerm) : 경비 모드 · ROI · 대상 클래스
+from trackguard.edge import TrackGuard, load_roi_file  # added (FinalTerm) : 동일 객체 추적 기반 이벤트
 
 
 @smart_inference_mode()
@@ -109,6 +112,18 @@ def run(
     cooldown=10.0,  # added : 같은 클래스 재전송 최소 간격(초)
     send_conf=0.0,  # added : 서버 전송 최소 신뢰도
     no_send=False,  # added : 서버 전송 끄기 (기본 detect.py 동작)
+    legacy=False,  # added (FinalTerm) : 공통평가 02 쿨다운 방식(changedetection.py)으로 실행 (비교용)
+    tg_server="",  # added (FinalTerm) : TrackGuard 서버 주소 (기본 TRACKGUARD_HOST). 장치 키는 TRACKGUARD_DEVICE_KEY 환경변수
+    offline=False,  # added (FinalTerm) : 서버 없이 실행, 이벤트를 runs/trackguard 에 기록
+    tg_classes=("person",),  # added (FinalTerm) : 감시 대상 클래스 (원격 설정이 오면 그 값 사용)
+    tg_conf=0.4,  # added (FinalTerm) : 이벤트 최소 신뢰도
+    roi="",  # added (FinalTerm) : ROI 파일(json). 원격 설정이 오면 그 값 사용
+    max_age_sec=2.0,  # added (FinalTerm) : 가림 허용 시간 (이 시간 안에 다시 보이면 같은 track ID)
+    min_hits=3,  # added (FinalTerm) : track 확정에 필요한 연속 검출 프레임 수
+    no_appearance=False,  # added (FinalTerm) : 외형(색 히스토그램) 매칭 끄기
+    no_remote_config=False,  # added (FinalTerm) : 서버 설정 동기화 끄기
+    exit_sec=2.0,  # added (FinalTerm) : ROI 밖에 이 시간 이상 있으면 EXIT
+    burst=4,  # added (FinalTerm) : 입장 직후 연속 프레임 수
 ):
     """Runs YOLOv5 detection inference on various sources like images, videos, directories, streams, etc.
 
@@ -185,8 +200,8 @@ def run(
     stride, names, pt = model.stride, model.names, model.pt
     imgsz = check_img_size(imgsz, s=stride)  # check image size
 
-    cd = None
-    if not no_send:
+    cd = tg = None
+    if legacy and not no_send:  # added : 공통평가 02 방식 (비교 실험용으로 유지)
         cd = ChangeDetection(  # added (Ch08 p.11)
             names,
             host=server or None,
@@ -212,6 +227,36 @@ def run(
     else:
         dataset = LoadImages(source, img_size=imgsz, stride=stride, auto=pt, vid_stride=vid_stride)
     vid_path, vid_writer = [None] * bs, [None] * bs
+
+    # ---- added (FinalTerm) : TrackGuard (동일 객체 추적 → 이벤트) ----
+    video_fps = None
+    if not legacy and not no_send:
+        if webcam:
+            video_fps = float(dataset.fps[0] or 30)
+        elif getattr(dataset, "cap", None) is not None:
+            video_fps = float(dataset.cap.get(cv2.CAP_PROP_FPS) or 30) / max(1, vid_stride)
+        local_cfg = DeviceConfig(classes=list(tg_classes or []), min_conf=tg_conf)
+        if roi:
+            local_cfg = DeviceConfig.from_dict({**local_cfg.to_dict(), "zones": load_roi_file(roi)})
+        host = "" if offline else (tg_server or os.environ.get("TRACKGUARD_HOST", ""))
+        key = "" if offline else os.environ.get("TRACKGUARD_DEVICE_KEY", "")
+        if host and not key:
+            LOGGER.warning("TRACKGUARD_DEVICE_KEY 환경변수가 없어 오프라인 모드로 실행합니다")
+        tg = TrackGuard(
+            host=host,
+            device_key=key,
+            config=local_cfg,
+            remote_config=not no_remote_config,
+            outbox=str(Path(project) / "outbox"),
+            local_dir=str(Path(project) / "trackguard"),
+            fps=video_fps or 30,
+            max_age_sec=max_age_sec,
+            min_hits=min_hits,
+            appearance=not no_appearance,
+            exit_sec=exit_sec,
+            burst_count=burst,
+        )
+    t_start = time.time()
 
     # Define the path for the CSV file
     csv_path = save_dir / "predictions.csv"
@@ -270,6 +315,7 @@ def run(
             s += "{:g}x{:g} ".format(*im.shape[2:])  # print string
             gn = torch.tensor(im0.shape)[[1, 0, 1, 0]]  # normalization gain whwh
             imc = im0.copy() if save_crop else im0  # for save_crop
+            raw = im0.copy() if tg is not None else None  # added (FinalTerm) : 박스를 그리기 전 원본 (추적 외형 특징·이벤트 사진)
             annotator = Annotator(im0, line_width=line_thickness, example=str(names))
             detected = [0 for i in range(len(names))]  # added (Ch08 p.11) : 클래스별 출현 여부
             detections = []  # added : 서버로 보낼 검출 메타데이터 (클래스, 신뢰도, 박스)
@@ -307,7 +353,7 @@ def run(
                         with open(f"{txt_path}.txt", "a") as f:
                             f.write(("%g " * len(line)).rstrip() % line + "\n")
 
-                    if save_img or save_crop or view_img or cd is not None:  # Add bbox to image (added: 서버 전송 이미지에도 박스)
+                    if (save_img or save_crop or view_img or cd is not None) and tg is None:  # Add bbox to image (added: 서버 전송 이미지에도 박스, TrackGuard 는 자체 오버레이)
                         c = int(cls)  # integer class
                         label = None if hide_labels else (names[c] if hide_conf else f"{names[c]} {conf:.2f}")
                         annotator.box_label(xyxy, label, color=colors(c, True))
@@ -318,6 +364,9 @@ def run(
             im0 = annotator.result()
             if cd is not None:
                 cd.add(names, detected, save_dir, im0, detections)  # added (Ch08 p.11) : 변화 감지 시 서버 전송
+            if tg is not None:  # added (FinalTerm) : 영상 파일은 프레임 시각, 카메라는 현재 시각 기준
+                ts = t_start + frame / video_fps if (not webcam and video_fps) else time.time()
+                im0 = tg.process(raw, detections, ts)
             if view_img:
                 if platform.system() == "Linux" and p not in windows:
                     windows.append(p)
@@ -350,6 +399,8 @@ def run(
 
     if cd is not None:
         cd.close()  # added : 남은 전송 마무리
+    if tg is not None:
+        tg.close()  # added (FinalTerm) : 진행 중 이벤트 종료(EXIT) 후 남은 전송 마무리
 
     # Print results
     t = tuple(x.t / seen * 1e3 for x in dt)  # speeds per image
@@ -452,6 +503,19 @@ def parse_opt():
     parser.add_argument("--cooldown", type=float, default=10.0, help="min seconds between posts of the same class")
     parser.add_argument("--send-conf", type=float, default=0.0, help="min confidence to report")
     parser.add_argument("--no-send", action="store_true", help="do not send detections to the server")
+    # ---- added (FinalTerm) : TrackGuard 옵션 ----
+    parser.add_argument("--legacy", action="store_true", help="use the 공통평가02 cooldown ChangeDetection (baseline)")
+    parser.add_argument("--tg-server", default="", help="TrackGuard server URL (default env TRACKGUARD_HOST)")
+    parser.add_argument("--offline", action="store_true", help="run TrackGuard without server (runs/trackguard)")
+    parser.add_argument("--tg-classes", nargs="+", default=["person"], help="classes that create events")
+    parser.add_argument("--tg-conf", type=float, default=0.4, help="min confidence for events")
+    parser.add_argument("--roi", default="", help="ROI zones json (overridden by remote config)")
+    parser.add_argument("--max-age-sec", type=float, default=2.0, help="occlusion tolerance (seconds)")
+    parser.add_argument("--min-hits", type=int, default=3, help="frames to confirm a track")
+    parser.add_argument("--no-appearance", action="store_true", help="disable color-histogram appearance matching")
+    parser.add_argument("--no-remote-config", action="store_true", help="do not poll device config from server")
+    parser.add_argument("--exit-sec", type=float, default=2.0, help="seconds outside ROI before EXIT")
+    parser.add_argument("--burst", type=int, default=4, help="extra frames uploaded after ENTER")
     opt = parser.parse_args()
     opt.imgsz *= 2 if len(opt.imgsz) == 1 else 1  # expand
     print_args({k: ("********" if k == "password" and v else v) for k, v in vars(opt).items()})  # added : 비밀번호 출력 숨김
