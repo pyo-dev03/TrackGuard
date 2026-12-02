@@ -100,6 +100,23 @@ def test_class_aware_matching():
     assert out[0].track_id == 2
 
 
+def test_low_confidence_box_does_not_steer_prediction():
+    """렌즈를 손으로 덮을 때의 낮은 신뢰도 반쪽 박스(my_run 43.9초)가 속도 · 외형을 바꾸지 않아야
+    가린 동안 예측이 화면 밖으로 나가지 않고, 가림이 끝난 뒤 같은 ID 로 이어진다"""
+    feat = np.array([0.5, 0.5, 0, 0])
+    trk = MultiObjectTracker(max_age=30, min_hits=1)
+    for _ in range(5):
+        trk.update([Detection((100, 20, 500, 700), 0.9, "person", feat)])
+    trk.update([Detection((100, 450, 500, 700), 0.3, "person", np.array([0.3, 0.3, 0.2, 0.2]))])  # 손 아래 반쪽
+    t = trk.tracks[0]
+    assert t.velocity == pytest.approx((0, 0), abs=1e-6)
+    assert appearance_distance(t.feature, feat) == pytest.approx(0, abs=1e-6)
+    for _ in range(20):  # 가림
+        trk.update([])
+    out = trk.update([Detection((105, 20, 505, 700), 0.8, "person", feat)])
+    assert [o.track_id for o in out] == [1]
+
+
 def test_appearance_distance():
     a = np.array([0.5, 0.5, 0, 0])
     assert appearance_distance(a, a) == pytest.approx(0, abs=1e-6)

@@ -79,10 +79,14 @@ class Track:
         if self.time_since_update > 1:  # 가려진 동안은 속도를 조금씩 줄여 예측이 멀리 튀지 않게
             self.velocity = (vx * damping, vy * damping)
 
-    def update(self, det, momentum, feature_momentum):
+    def update(self, det, momentum, feature_momentum, trusted=True):
+        """trusted=False (신뢰도 낮은 검출) : 위치만 따라가고 속도 · 외형은 갱신하지 않는다.
+        렌즈를 손으로 덮을 때 손 아래로 보이는 몸 일부가 낮은 신뢰도의 반쪽 박스로 잡히면,
+        그 박스로 속도를 갱신하는 순간 '아래로 움직인다'고 예측해 가린 동안 박스가 화면 밖으로 나가고
+        외형에도 손 색이 섞여 가림이 끝난 뒤 같은 사람과 매칭되지 않았다 (my_run 43.9초, 결정 2)"""
         prev_c = self._last_center  # 마지막으로 '실제 검출'된 중심 (예측 위치가 아님)
         new_c = center(det.box)
-        if prev_c is not None:
+        if prev_c is not None and trusted:
             gap = max(1, self.time_since_update)  # 가림 후 복귀 시 여러 프레임에 걸친 이동량을 나눔
             vx = (new_c[0] - prev_c[0]) / gap
             vy = (new_c[1] - prev_c[1]) / gap
@@ -93,7 +97,7 @@ class Track:
         self.box = list(det.box)
         self.confidence = float(det.confidence)
         self.best_confidence = max(self.best_confidence, self.confidence)
-        if det.feature is not None:
+        if det.feature is not None and trusted:
             if self.feature is None:
                 self.feature = det.feature.copy()
             else:
@@ -149,7 +153,8 @@ class MultiObjectTracker:
         dist_gate=1.0,
         gate_growth=0.15,
         max_cost=0.75,
-        app_gate=0.7,
+        app_gate=0.85,
+        trust_conf=0.4,
         momentum=0.6,
         feature_momentum=0.8,
         damping=0.95,
@@ -160,7 +165,10 @@ class MultiObjectTracker:
         min_hits    : 확정까지 필요한 연속 매칭 프레임 수
         dist_gate   : 허용 중심 거리 (트랙 박스 대각선의 배수). 미검출 프레임마다 gate_growth 만큼 넓어짐
         max_cost    : 이보다 비용이 크면 매칭하지 않고 새 트랙으로 본다
-        app_gate    : 외형 거리가 이보다 크면 다른 객체로 본다 (특징이 있을 때만)
+        app_gate    : 외형 거리가 이보다 크면 다른 객체로 본다 (특징이 있을 때만).
+                      0.85 : 실제 영상(my_run)에서 같은 사람의 외형 거리가 최대 0.84 (렌즈를 뗄 때 웹캠 노출이 바뀌어
+                      검은 옷의 색이 흔들림). 0.7 에서는 같은 사람을 새 ID 로 나눴다 (결정 1)
+        trust_conf  : 이보다 신뢰도가 낮은 검출은 트랙 위치만 갱신 (속도 · 외형은 유지, Track.update 참고)
         class_aware : 다른 클래스끼리는 매칭하지 않음 (person 트랙이 car 박스를 가져가지 않게)
         """
         self.max_age = int(max_age)
@@ -170,6 +178,7 @@ class MultiObjectTracker:
         self.gate_growth = gate_growth
         self.max_cost = max_cost
         self.app_gate = app_gate
+        self.trust_conf = trust_conf
         self.momentum = momentum
         self.feature_momentum = feature_momentum
         self.damping = damping
@@ -240,7 +249,9 @@ class MultiObjectTracker:
             matched_dets = set()
             for r, c in self._assign(cost):
                 di = unmatched_dets[c]
-                self.tracks[group[r]].update(detections[di], self.momentum, self.feature_momentum)
+                det = detections[di]
+                self.tracks[group[r]].update(det, self.momentum, self.feature_momentum,
+                                             trusted=det.confidence >= self.trust_conf)
                 matched_dets.add(di)
             unmatched_dets = [d for d in unmatched_dets if d not in matched_dets]
 
