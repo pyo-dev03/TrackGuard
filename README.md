@@ -1,6 +1,6 @@
 # TrackGuard: 동일 객체 추적 기반 이벤트형 침입 관제 시스템
 
-모바일/웹서비스 프로젝트 **FinalTerm** · 2022105757 표정수
+모바일/웹서비스 프로젝트 **FinalTerm**
 
 - 서비스 URL : https://vyjsjs.pythonanywhere.com/ (조회용 계정은 `url.txt`)
 - 보고서 : `FinalTerm 보고서.pptx`
