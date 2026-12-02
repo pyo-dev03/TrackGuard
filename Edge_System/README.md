@@ -1,7 +1,7 @@
 # Edge System
 
 - `yolov5/` : ultralytics/yolov5 원본(첫 커밋) + FinalTerm TrackGuard
-- 실행·옵션은 저장소 최상위 README.md, 테스트 시나리오는 `docs/test_scenarios.md`
+- 실행·옵션은 저장소 최상위 README.md, 테스트 시나리오는 저장소 최상위 README.md '가림·교차 테스트 시나리오'
 
 ```bash
 cd yolov5

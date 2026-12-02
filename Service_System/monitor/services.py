@@ -7,6 +7,7 @@
 import os
 
 from django.core.files.base import ContentFile
+from django.utils import timezone
 
 from blog.models import Post
 
@@ -25,7 +26,7 @@ def attach_blog_post(event, cover):
             author=event.device.owner,
             title=f'[TrackGuard] {zone} {event.label} 침입 (track #{event.track_id})',
             text=(f'장치 {event.device.name} · 구역 {zone} · track #{event.track_id}\n'
-                  f'시작 {event.started_at:%Y-%m-%d %H:%M:%S} · 이벤트 #{event.id}'),
+                  f'시작 {timezone.localtime(event.started_at):%Y-%m-%d %H:%M:%S} · 이벤트 #{event.id}'),
             created_date=event.started_at,
             published_date=event.started_at,
             detections=dets,
