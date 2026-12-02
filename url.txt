@@ -1,4 +1,4 @@
 서비스 URL : https://vyjsjs.pythonanywhere.com/   (로그인 후 /events/ 에서 이벤트 확인)
 소스코드 git 주소 : https://github.com/pyo-dev03/TrackGuard
-조회용 계정 : viewer5757 / 비밀번호는 제출한 보고서(FinalTerm 보고서.pptx) 31쪽에 기재
+조회용 계정 : viewer5757 / 비밀번호는 제출한 보고서(FinalTerm 보고서.pptx) 34쪽에 기재
              (공개 저장소에는 비밀번호를 올리지 않음. 조회 전용 계정, 관리자 계정 아님)

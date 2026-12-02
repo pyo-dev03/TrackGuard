@@ -156,11 +156,14 @@ def main():
     zones = load_roi_file(a.roi) if a.roi else []
     cfg = DeviceConfig.from_dict({"classes": a.classes, "min_conf": a.tg_conf, "zones": zones})
 
+    # ch08 기본 시스템 : 80개 클래스 모두, 프레임마다 0→1 이면 바로 게시 (연속 프레임 확인 · 쿨다운 없음)
+    ch08_times, _ = evaluate.run_baseline(frames, watch=None, min_frames=1, off_frames=1, cooldown=0.0)
     base_times, base = evaluate.run_baseline(frames, watch=a.classes, min_frames=a.min_frames,
                                              off_frames=a.off_frames, cooldown=a.cooldown)
     events, _ = evaluate.run_trackguard(frames, fps, config=cfg, frame_size=size, max_age_sec=a.max_age_sec,
                                         min_hits=a.min_hits, use_features=not a.no_appearance,
                                         event_kw={"exit_sec": a.exit_sec})
+    cm = evaluate.match(ch08_times, visits)
     bm = evaluate.match(base_times, visits)
     tm = evaluate.match([e.started_at for e in events], visits)
 
@@ -168,6 +171,7 @@ def main():
         f"# 같은 영상 비교 : {cache['source']}",
         "",
         f"- 길이 {duration:.1f}초, {len(frames)} 프레임, {fps:.1f} fps, {size[0]}x{size[1]}, 가중치 {pathlib.Path(cache['weights']).name}",
+        f"- ch08 기본 시스템 : 모든 클래스(conf {cache['conf_thres']}), 프레임마다 0→1 이면 게시, 화면 전체",
         f"- 기존(공통평가 02) : cooldown={a.cooldown}s, min_frames={a.min_frames}, off_frames={a.off_frames}, 화면 전체",
         f"- TrackGuard : max_age={a.max_age_sec}s, min_hits={a.min_hits}, exit={a.exit_sec}s, "
         f"appearance={not a.no_appearance}, ROI={', '.join(z['name'] for z in zones) or '화면 전체'}",
@@ -175,6 +179,7 @@ def main():
         "",
         "| 방식 | 게시(이벤트) 수 | 정상 | 중복 | 누락 | 오탐 |",
         "|---|---|---|---|---|---|",
+        f"| ch08 기본 시스템 | {cm['posts']} | {cm['matched']} | {cm['duplicates']} | {cm['misses']} | {cm['false']} |",
         f"| 공통평가 02 쿨다운 | {bm['posts']} | {bm['matched']} | {bm['duplicates']} | {bm['misses']} | {bm['false']} |",
         f"| TrackGuard 추적 | {tm['posts']} | {tm['matched']} | {tm['duplicates']} | {tm['misses']} | {tm['false']} |",
         "",
@@ -194,6 +199,7 @@ def main():
     with open(out / f"{stem}.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["method", "posts", "matched", "duplicates", "misses", "false", "visits"])
+        w.writerow(["ch08_basic", *[cm[k] for k in ("posts", "matched", "duplicates", "misses", "false", "visits")]])
         w.writerow(["cooldown_02", *[bm[k] for k in ("posts", "matched", "duplicates", "misses", "false", "visits")]])
         w.writerow(["trackguard", *[tm[k] for k in ("posts", "matched", "duplicates", "misses", "false", "visits")]])
     draw_timeline(out / f"{stem}.timeline.png", duration, visits, base_times, events, bm, tm)
