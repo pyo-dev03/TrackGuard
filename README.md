@@ -14,7 +14,7 @@ Root
  ├─ Service_System/          Django (blog: 기존 Image Blog, monitor: FinalTerm 이벤트 · 장치 · 푸시)
  ├─ Client_System/           Android Native App (Java)
  ├─ docs/oral_prep.md        구두 확인 준비 (설명 순서 · 핵심 코드 · 예상 질문)
- ├─ FinalTerm 보고서.pptx     (제출 시 추가)
+ ├─ FinalTerm 보고서.pptx
  └─ url.txt                  서비스 URL, 저장소 주소, 조회용 계정
 ```
 
